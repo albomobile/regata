@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Regata</title>
+<style>
+/*
+VOICE: strumento di bordo, secco e leggibile al sole; niente decorazioni.
+IDEA: il display di uno strumento nautico: numeri enormi, una sola fascia colore che dice cosa fare.
+PICTURE: la fascia BORDO BUONO / VIRA e il timer sono l'immagine: occupano metà schermo.
+COLOUR and TYPE: bianco/nero puro per il contrasto, verde/rosso/giallo pieni solo per le decisioni; font di sistema pesante, cifre tabellari.
+LAYOUT: una colonna, tre schede in basso grandi come un pollice, tutto raggiungibile con una mano.
+*/
+:root{color-scheme:light;--bg:#fff;--ink:#000;--mut:#3a3a3a;--line:#000;--ok:#00873c;--bad:#d4001a;--eq:#ffd000;--na:#d9d9d9;--blu:#0038d6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
+.top{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#000;color:#fff;font-size:15px}
+.top #gps{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#888;margin-right:6px;vertical-align:-1px}
+.dot.g{background:#2ee66b}.dot.y{background:#ffd000}.dot.r{background:#ff3344}
+.top button{background:#fff;color:#000;border:0;border-radius:8px;font:800 14px system-ui;padding:8px 12px;min-height:38px}
+.top button.on{background:#ffd000}
+main{flex:1;overflow-y:auto;padding:10px 10px 16px}
+.view{display:flex;flex-direction:column;gap:10px}
+.view[hidden]{display:none}
+.timer{font-size:clamp(84px,30vw,190px);font-weight:900;line-height:.95;text-align:center;letter-spacing:-.03em;padding:4px 0}
+.timer.after{color:var(--blu)}.timer.last{color:var(--bad)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.b{appearance:none;border:4px solid var(--line);background:#fff;color:#000;border-radius:16px;font:900 clamp(20px,6vw,30px)/1.05 system-ui,sans-serif;min-height:78px;padding:8px 6px;touch-action:manipulation}
+.b:active{background:#000;color:#fff}
+.b.go{background:#000;color:#fff}
+.b.set{background:var(--ok);border-color:var(--ok);color:#fff}
+.b.busy{background:var(--eq);border-color:#000}
+.b.sm{min-height:62px;font-size:clamp(17px,5vw,22px)}
+.b:focus-visible{outline:4px solid var(--blu);outline-offset:2px}
+.banner{border-radius:18px;padding:14px 10px;text-align:center;font-weight:900;font-size:clamp(28px,9vw,48px);line-height:1.05;border:4px solid #000;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.banner small{font-size:clamp(17px,5vw,24px);font-weight:800}
+.banner.big{min-height:32vh;font-size:clamp(44px,14vw,84px)}
+.ok{background:var(--ok);color:#fff}.bad{background:var(--bad);color:#fff}.eq{background:var(--eq);color:#000}.na{background:var(--na);color:#000}.blu{background:var(--blu);color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.num{border:4px solid #000;border-radius:16px;padding:6px 8px 8px;text-align:center}
+.num b{display:block;font-size:clamp(48px,16vw,96px);font-weight:900;line-height:1;white-space:nowrap}
+.num small{display:block;font-size:15px;font-weight:700;color:var(--mut)}
+.grid3 .num b{font-size:clamp(28px,9vw,52px)}
+.num.bad{border-color:var(--bad)}.num.bad b{color:var(--bad)}
+.note{margin:0;font-size:17px;text-align:center;color:var(--mut)}
+.note b{color:#000}
+h2{font-size:22px;margin:14px 0 0;font-weight:900;border-bottom:4px solid #000;padding-bottom:4px}
+.val{display:flex;align-items:center;justify-content:center;font-size:clamp(40px,12vw,64px);font-weight:900}
+label{display:block;font-size:16px;font-weight:800}
+input{width:100%;font:800 22px system-ui;padding:12px;border:4px solid #000;border-radius:12px;margin-top:4px;user-select:text;-webkit-user-select:text;background:#fff;color:#000}
+input:focus{outline:4px solid var(--blu)}
+.chips{display:flex;gap:10px}.chips .b{flex:1}
+.chips .b.on{background:#000;color:#fff}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);background:#000}
+nav button{border:0;border-radius:12px;background:#222;color:#fff;font:900 clamp(17px,5vw,22px) system-ui;min-height:66px}
+nav button.on{background:#fff;color:#000}
+.msg{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 90px);background:#000;color:#fff;border-radius:14px;padding:14px;font-size:19px;font-weight:800;text-align:center;display:none;z-index:5}
+.msg.show{display:block}
+@media (min-width:700px){main{max-width:640px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<header class="top"><span id="gps"><i class="dot"></i>GPS in avvio…</span><span id="wk"></span><button id="demoBtn">DEMO</button></header>
+<main>
+<section id="v-start" class="view">
+  <div id="tm" class="timer">5:00</div>
+  <div class="row"><button id="tStart" class="b go">VIA 5'</button><button id="tSync" class="b">SINCRO</button></div>
+  <div class="row"><button id="tMinus" class="b sm">−1'</button><button id="tPlus" class="b sm">+1'</button><button id="tStop" class="b sm">STOP</button></div>
+  <div id="arr" class="banner na">Salva le due boe</div>
+  <div class="grid2">
+    <div class="num" id="ldBox"><b id="ld">—</b><small id="ldl">metri dalla linea</small></div>
+    <div class="num"><b id="lt">—</b><small>secondi alla linea</small></div>
+  </div>
+  <div class="row"><button id="bL" class="b">PIN<br>SINISTRA</button><button id="bR" class="b">BARCA<br>DESTRA</button></div>
+  <p id="bias" class="note">Tocca una boa quando ci sei accanto: media 5 secondi di GPS.</p>
+</section>
+
+<section id="v-beat" class="view" hidden>
+  <div id="tack" class="banner big na"><span id="tk1">—</span><small id="tk2"></small></div>
+  <div class="grid2">
+    <div class="num"><b id="vmg">—</b><small>VMG alla boa · nodi</small></div>
+    <div class="num"><b id="sog">—</b><small>velocità · nodi</small></div>
+  </div>
+  <div class="grid3">
+    <div class="num"><b id="cog">—</b><small>rotta GPS</small></div>
+    <div class="num"><b id="mk">—</b><small>boa · miglia</small></div>
+    <div class="num"><b id="sh">—</b><small id="shl">salto</small></div>
+  </div>
+  <div class="row"><button id="hDX" class="b sm">MEMO ROTTA<br>MURE A DX</button><button id="hSX" class="b sm">MEMO ROTTA<br>MURE A SX</button></div>
+  <p id="wnote" class="note"></p>
+</section>
+
+<section id="v-set" class="view" hidden>
+  <h2>Vento: da dove soffia</h2>
+  <div class="row"><button class="b sm" data-w="-5">−5°</button><b id="wv" class="val">—</b><button class="b sm" data-w="5">+5°</button></div>
+  <button id="wComp" class="b sm">PRUA AL VENTO: USA BUSSOLA</button>
+  <p class="note">Oppure in bolina usa MEMO ROTTA su entrambe le mure: il vento si calcola da solo.</p>
+  <div class="row"><button class="b sm" data-a="-1">−1°</button><b id="av" class="val" style="font-size:30px">42° bolina</b><button class="b sm" data-a="1">+1°</button></div>
+
+  <h2>Boa di bolina</h2>
+  <p id="mInfo" class="note">Nessuna boa salvata</p>
+  <label>Latitudine<input id="mLat" placeholder="45 39.120 N" autocomplete="off"></label>
+  <label>Longitudine<input id="mLon" placeholder="13 45.300 E" autocomplete="off"></label>
+  <button id="mSave" class="b sm">SALVA COORDINATE</button>
+  <p class="note">Senza coordinate: punta la cima del telefono verso la boa.</p>
+  <div class="row"><b id="cmp" class="val">—°</b><label style="flex:1">Distanza stimata (miglia)<input id="mD" inputmode="decimal" value="0.8"></label></div>
+  <button id="mPoint" class="b sm">PUNTA E SALVA</button>
+  <button id="mHere" class="b sm">SONO ALLA BOA: SALVA QUI</button>
+
+  <h2>Timer</h2>
+  <div class="chips" id="durs"><button class="b sm" data-d="3">3'</button><button class="b sm" data-d="5">5'</button><button class="b sm" data-d="10">10'</button></div>
+
+  <h2>Sensori</h2>
+  <button id="cOn" class="b sm">ATTIVA BUSSOLA</button>
+  <button id="reset" class="b sm">CANCELLA BOE E VENTO</button>
+  <p class="note">GPS del telefono ±3-5 m; la bussola sbaglia vicino a metallo e motori. Se hai le coordinate della boa, usale.</p>
+</section>
+</main>
+<nav><button data-v="start" class="on">PARTENZA</button><button data-v="beat">BOLINA</button><button data-v="set">IMPOSTA</button></nav>
+<div id="msg" class="msg"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const D2R=Math.PI/180,R2D=180/Math.PI,KN=1.943844,NM=1852;
+const norm=a=>((a%360)+360)%360;
+const sdiff=(a,b)=>{const d=norm(a-b);return d>180?d-360:d};
+const xy=(p,o)=>[(p.lon-o.lon)*Math.cos(o.lat*D2R)*111320,(p.lat-o.lat)*110540];
+const dist=(a,b)=>{const [x,y]=xy(b,a);return Math.hypot(x,y)};
+const brg=(a,b)=>{const [x,y]=xy(b,a);return norm(Math.atan2(x,y)*R2D)};
+const dest=(p,b,d)=>({lat:p.lat+d*Math.cos(b*D2R)/110540,lon:p.lon+d*Math.sin(b*D2R)/(111320*Math.cos(p.lat*D2R))});
+const deg=a=>String(Math.round(norm(a))).padStart(3,'0')+'°';
+
+const DEF={ta:42,dur:5,L:null,R:null,M:null,wind:null,hDX:null,hSX:null};
+let S=load();
+function load(){try{return Object.assign({},DEF,JSON.parse(localStorage.getItem('regata1')||'{}'))}catch(e){return Object.assign({},DEF)}}
+function save(){if(demo)return;try{localStorage.setItem('regata1',JSON.stringify(S))}catch(e){}}
+
+let msgT;
+function say(t){const m=$('msg');m.textContent=t;m.classList.add('show');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('show'),2600)}
+
+/* ---------- GPS ---------- */
+let pos=null,sog=null,cog=null,hist=[],gpsErr=null,sample=null,demo=false;
+function onFix(lat,lon,acc,spd,hdg,t){
+  pos={lat,lon,acc,t};
+  hist.push(pos);while(hist.length&&t-hist[0].t>6000)hist.shift();
+  let s=null,c=null;
+  const o=hist.find(h=>t-h.t>=2000);
+  if(o){const d=dist(o,pos);s=d/((t-o.t)/1000);if(d>1.5)c=brg(o,pos)}
+  if(spd!=null&&!isNaN(spd))s=spd;
+  if(hdg!=null&&!isNaN(hdg)&&(s||0)>0.5)c=hdg;
+  if(s!=null)sog=sog==null?s:sog+0.5*(s-sog);
+  if(c!=null)cog=cog==null?c:norm(cog+0.4*sdiff(c,cog));
+  if(sample)sample.pts.push({lat,lon});
+}
+if(navigator.geolocation){
+  try{navigator.geolocation.watchPosition(p=>{if(demo)return;gpsErr=null;const c=p.coords;onFix(c.latitude,c.longitude,c.accuracy,c.speed,c.heading,Date.now())},
+    e=>{gpsErr=e.code===1?'GPS negato o bloccato':'GPS senza segnale'},{enableHighAccuracy:true,maximumAge:0,timeout:15000})}catch(e){gpsErr='GPS non disponibile'}
+}else gpsErr='GPS non disponibile';
+
+function startSample(key){
+  if(sample)return;
+  if(!pos&&!demo){say('Aspetta il segnale GPS');return}
+  sample={key,pts:[],until:Date.now()+5000};
+}
+function checkSample(){
+  if(!sample||Date.now()<sample.until)return;
+  const {key,pts}=sample;sample=null;
+  if(!pts.length){say('Nessun fix GPS: riprova');return}
+  const lat=pts.reduce((a,p)=>a+p.lat,0)/pts.length,lon=pts.reduce((a,p)=>a+p.lon,0)/pts.length;
+  S[key]={lat,lon};save();beep(150,1200);
+  say((key==='L'?'Pin sinistra':'Barca destra')+' salvata ('+pts.length+' fix)');
+}
+
+/* ---------- Bussola ---------- */
+let hdgC=null,compOn=false;
+function onOri(e){
+  let h=null;
+  if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;
+  else if((e.absolute||e.type==='deviceorientationabsolute')&&e.alpha!=null)h=360-e.alpha;
+  if(h==null)return;
+  h=norm(h+((screen.orientation&&screen.orientation.angle)||0));
+  hdgC=hdgC==null?h:norm(hdgC+0.3*sdiff(h,hdgC));
+}
+async function enableCompass(){
+  if(compOn)return true;
+  try{
+    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      if(await DeviceOrientationEvent.requestPermission()!=='granted'){say('Bussola non autorizzata');return false}
+    }
+    window.addEventListener('deviceorientationabsolute',onOri);
+    window.addEventListener('deviceorientation',onOri);
+    compOn=true;$('cOn').textContent='BUSSOLA ATTIVA';$('cOn').classList.add('set');return true;
+  }catch(e){say('Bussola non disponibile');return false}
+}
+
+/* ---------- Audio, schermo acceso ---------- */
+let ac=null,wl=null;
+function beep(ms,f=880){
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.value=.35;
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}
+}
+async function wake(){
+  try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');$('wk').textContent='☀ acceso';wl.addEventListener('release',()=>{wl=null;$('wk').textContent=''})}}catch(e){}
+}
+document.addEventListener('pointerdown',()=>{wake();if(!ac)beep(1,20)},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+/* ---------- Timer ---------- */
+let tEnd=null,lastSec=null;
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+$('tStart').onclick=()=>{tEnd=Date.now()+S.dur*60000;lastSec=null;beep(400)};
+$('tSync').onclick=()=>{if(tEnd==null)return;const r=tEnd-Date.now();if(r<0)return;tEnd=Date.now()+Math.max(1,Math.round(r/60000))*60000;lastSec=null;beep(200)};
+$('tPlus').onclick=()=>{if(tEnd==null)tEnd=Date.now()+S.dur*60000;tEnd+=60000};
+$('tMinus').onclick=()=>{if(tEnd!=null&&tEnd-Date.now()>60000)tEnd-=60000};
+let stopArm=0;
+$('tStop').onclick=()=>{if(tEnd==null)return;if(Date.now()-stopArm<2500){tEnd=null;$('tStop').textContent='STOP'}else{stopArm=Date.now();$('tStop').textContent='ANCORA'}};
+function timerTick(){
+  const el=$('tm');
+  if(tEnd==null){el.textContent=S.dur+':00';el.className='timer';$('tStart').textContent="VIA "+S.dur+"'";return null}
+  const r=(tEnd-Date.now())/1000;
+  if(Date.now()-stopArm>2500)$('tStop').textContent='STOP';
+  if(r>0){
+    const sec=Math.ceil(r);el.textContent=fmt(sec);el.className='timer'+(sec<=10?' last':'');
+    if(lastSec!==null&&sec!==lastSec){if(sec%60===0)beep(500);else if(sec<=10)beep(120,1000)}
+    lastSec=sec;return r;
+  }
+  if(lastSec!==null&&lastSec>0)beep(1200,660);
+  lastSec=0;el.textContent='+'+fmt(-r);el.className='timer after';return r;
+}
+
+/* ---------- Linea di partenza ---------- */
+function lineInfo(){
+  if(!S.L||!S.R)return null;
+  const o=S.L,[rx,ry]=xy(S.R,o),len=Math.hypot(rx,ry);if(len<5)return null;
+  const nx=-ry/len,ny=rx/len,normal=norm(Math.atan2(nx,ny)*R2D);
+  if(!pos)return {len,normal};
+  const [px,py]=xy(pos,o),over=px*nx+py*ny,along=(px*rx+py*ry)/len;
+  const vp=(cog!=null&&sog!=null)?sog*(Math.sin(cog*D2R)*nx+Math.cos(cog*D2R)*ny):0;
+  return {len,normal,d:-over,along,vp};
+}
+function setCls(el,c){el.classList.remove('ok','bad','eq','na','blu');el.classList.add(c)}
+function renderStart(rem){
+  $('bL').classList.toggle('set',!!S.L);$('bR').classList.toggle('set',!!S.R);
+  $('bL').classList.toggle('busy',sample&&sample.key==='L');$('bR').classList.toggle('busy',sample&&sample.key==='R');
+  if(sample){const left=Math.ceil((sample.until-Date.now())/1000);$(sample.key==='L'?'bL':'bR').innerHTML='MEDIA GPS<br>'+left+' s'}
+  if(!sample||sample.key!=='L')$('bL').innerHTML=(S.L?'✓ ':'')+'PIN<br>SINISTRA';
+  if(!sample||sample.key!=='R')$('bR').innerHTML=(S.R?'✓ ':'')+'BARCA<br>DESTRA';
+  const li=lineInfo(),arr=$('arr');
+  if(!li){setCls(arr,'na');arr.textContent=S.L||S.R?'Manca una boa':'Salva le due boe';$('ld').textContent='—';$('lt').textContent='—';$('bias').innerHTML='Tocca una boa quando ci sei accanto: media 5 secondi di GPS.';return}
+  let b='Linea '+Math.round(li.len)+' m';
+  if(S.wind!=null){const bi=sdiff(S.wind,li.normal),adv=Math.round(li.len*Math.sin(Math.abs(bi)*D2R));
+    b+=Math.abs(bi)<3?' · <b>linea pari</b>':' · favorita <b>'+(bi>0?'BARCA (DX)':'PIN (SX)')+'</b> '+Math.round(Math.abs(bi))+'° ≈ '+adv+' m'}
+  else b+=' · imposta il vento per sapere il lato favorito';
+  $('bias').innerHTML=b;
+  if(li.d==null){setCls(arr,'na');arr.textContent='Aspetto il GPS';return}
+  const box=$('ldBox');
+  if(li.d<0){$('ld').textContent=Math.round(-li.d);$('ldl').textContent='metri OLTRE la linea';box.classList.add('bad')}
+  else{$('ld').textContent=Math.round(li.d);$('ldl').textContent=(li.along<0||li.along>li.len)?'m dalla linea (fuori dagli estremi)':'metri dalla linea';box.classList.remove('bad')}
+  const t=(li.d>0&&li.vp>0.3)?li.d/li.vp:null;
+  $('lt').textContent=t==null?'—':(t>599?'>10′':Math.round(t));
+  if(rem!=null&&rem<=0&&rem>-120&&li.d<0){setCls(arr,'blu');arr.innerHTML='PARTITO<small>sei oltre la linea</small>';return}
+  if(li.d<0&&(rem==null||rem>0)){setCls(arr,'bad');arr.innerHTML='SEI OLTRE!<small>torna sotto la linea</small>';return}
+  if(rem==null||rem<=0){setCls(arr,'na');arr.innerHTML=rem==null?'Avvia il timer':'Partenza data';return}
+  if(t==null){setCls(arr,'na');arr.innerHTML='Non vai verso la linea';return}
+  const m=t-rem;
+  if(m<-3){setCls(arr,'bad');arr.innerHTML='ANTICIPO '+Math.round(-m)+' s<small>rallenta o allunga</small>'}
+  else if(m>3){setCls(arr,'eq');arr.innerHTML='RITARDO '+Math.round(m)+' s<small>accelera</small>'}
+  else{setCls(arr,'ok');arr.innerHTML='IN TEMPO<small>tieni così</small>'}
+}
+
+/* ---------- Bolina ---------- */
+function renderBeat(){
+  $('sog').textContent=sog==null?'—':(sog*KN).toFixed(1);
+  $('cog').textContent=cog==null?'—':deg(cog);
+  const B=(S.M&&pos)?brg(pos,S.M):null;
+  $('mk').textContent=(S.M&&pos)?(dist(pos,S.M)/NM).toFixed(2):'—';
+  $('vmg').textContent=(B!=null&&cog!=null&&sog!=null)?(sog*KN*Math.cos(sdiff(cog,B)*D2R)).toFixed(1):'—';
+  const tk=$('tack'),t1=$('tk1'),t2=$('tk2'),W=S.wind;
+  $('wnote').innerHTML='Vento <b>'+(W==null?'non impostato':deg(W))+'</b> · bolina '+S.ta+'°'+
+    (S.hDX!=null?' · DX '+deg(S.hDX):'')+(S.hSX!=null?' · SX '+deg(S.hSX):'')+(B!=null?' · boa a <b>'+deg(B)+'</b>':'');
+  $('hDX').classList.toggle('set',S.hDX!=null);$('hSX').classList.toggle('set',S.hSX!=null);
+  const set=(c,a,b)=>{setCls(tk,c);t1.textContent=a;t2.textContent=b};
+  if(W==null){$('sh').textContent='—';return set('na','IMPOSTA VENTO','MEMO ROTTA su entrambe le mure, o scheda Imposta')}
+  if(cog==null||sog==null||sog<0.6){$('sh').textContent='—';return set('na','FERMO','serve velocità per la rotta GPS')}
+  const rel=sdiff(cog,W);
+  if(Math.abs(rel)>80){$('sh').textContent='—';return set('na','NON IN BOLINA','rotta '+deg(cog))}
+  const tack=rel<0?'DX':'SX',name=tack==='DX'?'mure a dritta':'mure a sinistra';
+  const ref=tack==='DX'?W-S.ta:W+S.ta;
+  let sh=sdiff(cog,ref);if(Math.abs(sh)>30)sh=0;
+  const lift=tack==='DX'?sh:-sh;
+  $('sh').textContent=(lift>0?'+':lift<0?'−':'')+Math.abs(Math.round(lift))+'°';
+  $('shl').textContent=lift>2?'salto buono':lift<-2?'salto scarso':'salto';
+  const We=norm(W+sh);
+  if(B==null){
+    if(lift>3)return set('ok','BORDO BUONO',name+' · buono di '+Math.round(lift)+'°');
+    if(lift<-3)return set('bad','VIRA!',name+' · scarso di '+Math.round(-lift)+'°');
+    return set('eq','PARI',name+' · nessuna boa salvata');
+  }
+  const aDX=Math.abs(sdiff(We-S.ta,B)),aSX=Math.abs(sdiff(We+S.ta,B));
+  const cur=tack==='DX'?aDX:aSX,oth=tack==='DX'?aSX:aDX,gap=Math.round(Math.abs(oth-cur));
+  if(gap<8)return set('eq','PARI',name+' · i due bordi si equivalgono');
+  if(cur<oth)return set('ok','BORDO BUONO',name+' · '+gap+'° più vicino alla boa');
+  return set('bad','VIRA!','l\'altro bordo punta '+gap+'° più vicino');
+}
+function memoTack(k){
+  if(cog==null||(sog||0)<0.6){say('Serve rotta GPS: naviga in bolina');return}
+  S[k]=Math.round(cog);
+  if(S.hDX!=null&&S.hSX!=null){
+    const spread=sdiff(S.hSX,S.hDX);
+    if(spread>50&&spread<130){S.wind=Math.round(norm(S.hDX+spread/2));S.ta=Math.round(spread/2);say('Vento calcolato: '+deg(S.wind)+', bolina '+S.ta+'°')}
+    else say('Rotte strane ('+Math.round(spread)+'°): controlla le mure');
+  }else say('Rotta salvata: ora vira e salva l\'altra');
+  save();
+}
+$('hDX').onclick=()=>memoTack('hDX');$('hSX').onclick=()=>memoTack('hSX');
+
+/* ---------- Imposta ---------- */
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{S.wind=norm((S.wind==null?0:S.wind)+ +b.dataset.w);S.hDX=S.hSX=null;save()});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.ta=Math.min(60,Math.max(30,S.ta+ +b.dataset.a));save()});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{S.dur=+b.dataset.d;save()});
+$('wComp').onclick=async()=>{if(!await enableCompass())return;setTimeout(()=>{if(hdgC==null){say('Bussola senza dati');return}S.wind=Math.round(hdgC);S.hDX=S.hSX=null;save();say('Vento: '+deg(S.wind))},400)};
+$('cOn').onclick=enableCompass;
+function parseC(s,isLat){
+  s=(s||'').trim().toUpperCase().replace(/,/g,'.');if(!s)return null;
+  const neg=/^-/.test(s)||/[SWO]$/.test(s)||(isLat?/S/:/W/).test(s);
+  const n=s.match(/\d+(\.\d+)?/g);if(!n)return null;
+  let v=+n[0]+(n[1]?+n[1]/60:0)+(n[2]?+n[2]/3600:0);if(neg)v=-v;
+  return Math.abs(v)<=(isLat?90:180)?v:null;
+}
+$('mSave').onclick=()=>{const la=parseC($('mLat').value,true),lo=parseC($('mLon').value,false);
+  if(la==null||lo==null){say('Coordinate non valide');return}S.M={lat:la,lon:lo};save();say('Boa salvata')};
+$('mPoint').onclick=async()=>{if(!await enableCompass())return;if(!pos){say('Aspetta il GPS');return}
+  setTimeout(()=>{if(hdgC==null){say('Bussola senza dati');return}const d=parseFloat(($('mD').value||'').replace(',','.'));
+    if(!(d>0&&d<10)){say('Distanza non valida');return}S.M=dest(pos,hdgC,d*NM);save();say('Boa salvata a '+deg(hdgC))},400)};
+$('mHere').onclick=()=>{if(!pos){say('Aspetta il GPS');return}S.M={lat:pos.lat,lon:pos.lon};save();say('Boa salvata qui')};
+let resetArm=0;
+$('reset').onclick=()=>{if(Date.now()-resetArm<2500){const d=S.dur;S=Object.assign({},DEF,{dur:d});save();say('Cancellato');$('reset').textContent='CANCELLA BOE E VENTO'}
+  else{resetArm=Date.now();$('reset').textContent='TOCCA ANCORA PER CANCELLARE'}};
+const dm=v=>{const a=Math.abs(v),d=Math.floor(a);return d+'° '+((a-d)*60).toFixed(3)+"'"};
+function renderSet(){
+  $('wv').textContent=S.wind==null?'—':deg(S.wind);
+  $('av').textContent=S.ta+'° bolina';
+  $('cmp').textContent=hdgC==null?'—°':deg(hdgC);
+  $('mInfo').innerHTML=S.M?'Boa: <b>'+dm(S.M.lat)+(S.M.lat<0?' S':' N')+' · '+dm(S.M.lon)+(S.M.lon<0?' W':' E')+'</b>'+(pos?' · '+(dist(pos,S.M)/NM).toFixed(2)+' mn':''):'Nessuna boa salvata';
+  document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d===S.dur));
+  if(Date.now()-resetArm>2500)$('reset').textContent='CANCELLA BOE E VENTO';
+}
+$('bL').onclick=()=>startSample('L');$('bR').onclick=()=>startSample('R');
+
+/* ---------- Demo ---------- */
+let sim=null,backup=null;
+$('demoBtn').onclick=()=>{
+  demo=!demo;$('demoBtn').classList.toggle('on',demo);$('demoBtn').textContent=demo?'ESCI DEMO':'DEMO';
+  pos=sog=cog=null;hist=[];
+  if(demo){backup=JSON.stringify(S);const o={lat:45.65,lon:13.75};
+    S=Object.assign({},S,{L:dest(o,270,140),R:dest(o,90,140),M:dest(o,8,1600),wind:0,ta:42,hDX:null,hSX:null});
+    sim={p:dest(o,195,260),tack:'DX',t0:Date.now(),last:Date.now(),sw:Date.now()};tEnd=Date.now()+125000;lastSec=null;
+  }else{S=Object.assign({},DEF,JSON.parse(backup));sim=null;tEnd=null}
+};
+function simTick(){
+  if(!sim)return;const now=Date.now(),dt=(now-sim.last)/1000;if(dt<1)return;sim.last=now;
+  const t=(now-sim.t0)/1000,w=7*Math.sin(t/40)+3*Math.sin(t/11);
+  if(now-sim.sw>45000){sim.tack=sim.tack==='DX'?'SX':'DX';sim.sw=now}
+  const h=norm((sim.tack==='DX'?w-42:w+42)+(Math.random()-.5)*4),v=3.1+(Math.random()-.5)*.3;
+  sim.p=dest(sim.p,h,v*dt);
+  const j=dest(sim.p,Math.random()*360,Math.random()*2);
+  onFix(j.lat,j.lon,4,v,h,now);
+}
+
+/* ---------- Schede e ciclo ---------- */
+let view='start';
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{view=b.dataset.v;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+view)});
+function renderTop(){
+  const g=$('gps');let c='r',t;
+  if(demo){c='y';t='DEMO: dati simulati'}
+  else if(gpsErr&&!pos)t=gpsErr;
+  else if(!pos)t='GPS in attesa…';
+  else{const age=(Date.now()-pos.t)/1000,a=Math.round(pos.acc||0);c=age>5?'r':a<=8?'g':'y';t=age>5?'GPS perso da '+Math.round(age)+' s':'GPS ±'+a+' m'}
+  g.innerHTML='<i class="dot '+c+'"></i>'+t;
+}
+function loop(){
+  simTick();checkSample();
+  const rem=timerTick();
+  renderTop();
+  if(view==='start')renderStart(rem);else if(view==='beat')renderBeat();else renderSet();
+}
+setInterval(loop,250);loop();
+}
+</script>
+</body>
+</html>
